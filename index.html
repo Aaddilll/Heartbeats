@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>System Core Command v3</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+        --theme-bg: #0d1117;
+        --theme-text: #c9d1d9;
+        --theme-primary: #00ffff;
+        --theme-secondary: #ff00ff;
+        --theme-card-bg: rgba(13, 17, 23, 0.8);
+        --theme-border: #00ffff;
+        --theme-shadow: rgba(0, 255, 255, 0.2);
+        /* --theme-grid: rgba(0, 255, 255, 0.1);  Removed grid variable as it's no longer needed for background */
+    }
+    body { 
+        font-family: 'Orbitron', sans-serif;
+        background-color: var(--theme-bg);
+        color: var(--theme-text);
+        /* Removed background-image properties for grid lines */
+        transition: background-color 0.3s ease;
+    }
+    .card { 
+        background: var(--theme-card-bg); 
+        border: 1px solid var(--theme-border);
+        box-shadow: 0 0 15px var(--theme-shadow);
+        backdrop-filter: blur(5px);
+        clip-path: polygon(0 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%);
+        transition: all 0.3s ease;
+    }
+    .header-title { color: var(--theme-primary); text-shadow: 0 0 5px var(--theme-primary), 0 0 10px var(--theme-primary); }
+    .card-title { color: var(--theme-primary); }
+    .button-primary { background-color: var(--theme-primary); color: var(--theme-bg); font-weight: bold; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); transition: all 0.2s ease-in-out; }
+    .button-primary:hover { transform: scale(1.05); box-shadow: 0 0 10px var(--theme-primary); }
+    .button-secondary { border: 1px solid var(--theme-primary); color: var(--theme-primary); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); transition: all 0.2s ease-in-out; }
+    .button-secondary:hover { background-color: var(--theme-grid); }
+    .input-field { background-color: rgba(0, 255, 255, 0.1); border: 1px solid var(--theme-primary); color: var(--theme-text); }
+    .theme-dot { width: 20px; height: 20px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: border-color 0.2s; }
+    .theme-dot.active { border-color: #fff; }
+  </style>
+</head>
+<body class="p-6">
+  <div class="max-w-6xl mx-auto">
+    <header class="mb-6 text-center relative">
+      <h1 class="text-3xl font-bold header-title tracking-widest">SYSTEM CORE STATUS</h1>
+      <p class="text-sm text-gray-400">Real-Time Performance Matrix</p>
+      <div id="theme-switcher" class="absolute top-0 right-0 flex space-x-2 p-1">
+        </div>
+    </header>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+      <div class="card p-4">
+        <h2 class="font-semibold card-title">CPU Main Core</h2>
+        <div id="cpu-total" class="text-2xl font-bold mt-2">--%</div>
+        <canvas id="cpu-chart" class="mt-2" height="60"></canvas>
+      </div>
+      <div class="card p-4">
+        <h2 class="font-semibold card-title">Memory Matrix</h2>
+        <div id="mem-total" class="text-2xl font-bold mt-2">--%</div>
+        <canvas id="mem-chart" class="mt-2" height="60"></canvas>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+      <div class="card p-4">
+        <h3 class="font-semibold card-title">CPU Sub-cores</h3>
+        <div id="per-core-list" class="mt-2 text-xs font-mono grid grid-cols-2 gap-x-4">--</div>
+      </div>
+      <div class="card p-4">
+        <h3 class="font-semibold card-title">Disk I/O Flux</h3>
+        <div id="disk-io" class="mt-2 text-xs">Read: -- | Write: --</div>
+        <canvas id="disk-io-chart" height="60" class="mt-2"></canvas>
+      </div>
+      <div class="card p-4">
+        <h3 class="font-semibold card-title">Network Velocity</h3>
+        <div id="net-speed" class="mt-2 text-xs">Up: -- | Down: --</div>
+        <canvas id="net-chart" height="60" class="mt-2"></canvas>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+      <div class="card p-4">
+        <h3 class="font-semibold card-title">GPU Vector Engine</h3>
+        <div id="gpu-info" class="mt-2 text-xs font-mono space-y-1">--</div>
+      </div>
+      <div class="card p-4">
+        <h3 class="font-semibold card-title">Top Threads (CPU|RAM)</h3>
+        <div id="top-procs" class="mt-2 text-xs font-mono grid grid-cols-2 gap-x-4">--</div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div class="card p-4">
+        <h3 class="font-semibold card-title">System Boosters</h3>
+        <button id="clean-temp" class="mt-2 w-full py-2 button-primary text-xs">Purge Temp Files</button>
+        <button id="clear-cache" class="mt-2 w-full py-2 button-secondary text-xs">Flush Memory Cache</button>
+        <div id="booster-msg" class="text-xs mt-2" style="color: var(--theme-primary)"></div>
+      </div>
+      <div class="card p-4">
+        <h3 class="font-semibold card-title">Threat Alerts</h3>
+        <div class="mt-2 text-xs">CPU Threshold <input id="cpu-th" type="number" value="90" class="w-12 ml-2 rounded px-1 text-xs input-field"/>%</div>
+        <div class="mt-2 text-xs">Mem Threshold <input id="mem-th" type="number" value="85" class="w-12 ml-2 rounded px-1 text-xs input-field"/>%</div>
+        <button id="check-alerts" class="mt-3 py-2 w-full button-primary bg-yellow-400 text-black text-xs">Scan for Threats</button>
+        <div id="alerts-msg" class="mt-2 text-xs text-red-500"></div>
+      </div>
+      <div class="card p-4">
+        <h3 class="font-semibold card-title">Data Export</h3>
+        <button id="export-csv" class="mt-2 w-full py-2 button-secondary text-xs">Export Telemetry (CSV)</button>
+        <a id="download-link" style="display:none"></a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- CONFIGURATION & STATE ---
+    const API_BASE_URL = 'http://127.0.0.1:5000';
+    const CHART_POINTS = 60;
+    let apiKey = sessionStorage.getItem('SHM_API_KEY');
+    let charts = {};
+    const themes = {
+        cyberpunk: { name: 'Cyberpunk Cyan', bg: '#0d1117', text: '#c9d1d9', primary: '#00ffff', secondary: '#ff00ff', diskRead: '#00ff00', diskWrite: '#ff4d4d', netUp: '#ffa500', netDown: '#00ffff' },
+        crimson: { name: 'Crimson Alert', bg: '#1a0000', text: '#ffcccc', primary: '#ff4d4d', secondary: '#ffa500', diskRead: '#fffa69', diskWrite: '#ffad4d', netUp: '#ffa500', netDown: '#ff4d4d' },
+        venom: { name: 'Venom Green', bg: '#0c140c', text: '#c8e6c9', primary: '#00ff00', secondary: '#ffff00', diskRead: '#ffffff', diskWrite: '#adff2f', netUp: '#ffff00', netDown: '#00ff00' },
+        arcade: { name: 'Arcade Purple', bg: '#100c14', text: '#e1c8e6', primary: '#ff00ff', secondary: '#00ffff', diskRead: '#ffff00', diskWrite: '#f0f', netUp: '#ffff00', netDown: '#00ffff' }
+    };
+    
+    // --- HELPERS ---
+    const formatBytes = (bytes, perSecond = false) => {
+        if (bytes === null || isNaN(bytes) || bytes === 0) return '0 B' + (perSecond ? '/s' : '');
+        const i = Math.floor(Math.log(bytes) / Math.log(1024));
+        const value = parseFloat((bytes / Math.pow(1024, i)).toFixed(1));
+        return `${value} ${['B', 'KB', 'MB', 'GB', 'TB'][i]}${perSecond ? '/s' : ''}`;
+    };
+
+    const apiFetch = async (endpoint, options = {}) => {
+        const headers = { ...options.headers };
+        if (apiKey) { headers['X-API-KEY'] = apiKey; }
+        const response = await fetch(`${API_BASE_URL}${endpoint}`, { ...options, headers });
+        if (response.status === 401) {
+            apiKey = prompt('API Key Required:', '');
+            if (apiKey) sessionStorage.setItem('SHM_API_KEY', apiKey);
+            return apiFetch(endpoint, options);
+        }
+        if (!response.ok) throw new Error(`API request failed for ${endpoint} with status ${response.status}`);
+        return response.json();
+    };
+
+    // --- THEME MANAGEMENT ---
+    const applyTheme = (themeName) => {
+        const theme = themes[themeName];
+        const root = document.documentElement;
+        Object.keys(theme).forEach(key => root.style.setProperty(`--theme-${key}`, theme[key]));
+        root.style.setProperty('--theme-card-bg', theme.bg.replace(')', ', 0.8)').replace('rgb', 'rgba'));
+        root.style.setProperty('--theme-shadow', theme.primary.replace(')', ', 0.2)').replace('rgb', 'rgba'));
+        root.style.setProperty('--theme-grid', theme.primary.replace(')', ', 0.1)').replace('rgb', 'rgba')); // Keep grid variable for chart grid lines
+        
+        document.querySelectorAll('.theme-dot').forEach(dot => dot.classList.toggle('active', dot.dataset.theme === themeName));
+        
+        if (charts.cpu) {
+            charts.cpu.data.datasets[0].borderColor = theme.primary;
+            charts.cpu.data.datasets[0].backgroundColor = `${theme.primary}33`;
+        }
+        if (charts.mem) {
+            charts.mem.data.datasets[0].borderColor = theme.secondary;
+            charts.mem.data.datasets[0].backgroundColor = `${theme.secondary}33`;
+        }
+        if (charts.disk) {
+            charts.disk.data.datasets[0].borderColor = theme.diskRead;
+            charts.disk.data.datasets[1].borderColor = theme.diskWrite;
+        }
+        if (charts.net) {
+            charts.net.data.datasets[0].borderColor = theme.netUp;
+            charts.net.data.datasets[1].borderColor = theme.netDown;
+        }
+
+        Object.values(charts).forEach(chart => chart.update('none'));
+        localStorage.setItem('monitor-theme', themeName);
+    };
+
+    // --- CHART MANAGEMENT ---
+    const createChart = (ctx, label, color) => {
+        const options = { scales: { y: { beginAtZero: true, grid: { color: 'var(--theme-grid)' }, ticks: { color: 'var(--theme-text)', font: { size: 8 } } }, x: { grid: { color: 'var(--theme-grid)' }, ticks: { display: false } } }, plugins: { legend: { display: false } } };
+        return new Chart(ctx, { type: 'line', data: { labels: [], datasets: [{ label, data: [], borderColor: color, backgroundColor: `${color}33`, borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: true }] }, options });
+    };
+
+    const updateChart = (chart, newLabel, newData) => {
+        chart.data.labels.push(newLabel);
+        chart.data.datasets.forEach((dataset, i) => {
+            const value = Array.isArray(newData) ? newData[i] : newData;
+            dataset.data.push(value);
+            if (dataset.data.length > CHART_POINTS) dataset.data.shift();
+        });
+        if (chart.data.labels.length > CHART_POINTS) chart.data.labels.shift();
+        chart.update();
+    };
+    
+    // --- UI & DATA BINDING ---
+    const updateUI = async () => {
+        try {
+            const data = await apiFetch('/api/stats');
+            const ts = new Date(data.ts * 1000).toLocaleTimeString();
+            
+            document.getElementById('cpu-total').textContent = `${data.cpu.total.toFixed(1)}%`;
+            document.getElementById('mem-total').textContent = `${data.memory.percent.toFixed(1)}%`;
+            updateChart(charts.cpu, ts, data.cpu.total);
+            updateChart(charts.mem, ts, data.memory.percent);
+
+            document.getElementById('per-core-list').innerHTML = data.cpu.per_core.map((c, i) => `<div>CORE ${i}: ${c.toFixed(1)}%</div>`).join('');
+            
+            const [readRate, writeRate] = [data.disk.read_rate || 0, data.disk.write_rate || 0];
+            document.getElementById('disk-io').textContent = `Read: ${formatBytes(readRate, true)} | Write: ${formatBytes(writeRate, true)}`;
+            updateChart(charts.disk, ts, [readRate, writeRate]);
+            
+            const [upRate, downRate] = [data.network.sent_rate || 0, data.network.recv_rate || 0];
+            document.getElementById('net-speed').textContent = `Up: ${formatBytes(upRate, true)} | Down: ${formatBytes(downRate, true)}`;
+            updateChart(charts.net, ts, [upRate, downRate]);
+
+            document.getElementById('gpu-info').innerHTML = data.gpus.map(g => `<div>${g.name}: ${g.load}% | ${g.temperature}°C | ${g.memory_used}MB/${g.memory_total}MB</div>`).join('') || 'N/A';
+            
+            const topCpuHtml = data.top_cpu.slice(0, 5).map(p => `<div>${p.name.substring(0, 12)}: ${p.cpu_percent}%</div>`).join('');
+            const topMemHtml = data.top_mem.slice(0, 5).map(p => `<div>${p.name.substring(0, 12)}: ${p.memory_percent}%</div>`).join('');
+            document.getElementById('top-procs').innerHTML = `<div>${topCpuHtml}</div><div>${topMemHtml}</div>`;
+        } catch (error) {
+            console.error('Error fetching live stats:', error);
+            document.getElementById('cpu-total').textContent = 'Error';
+        }
+    };
+    
+    // --- EVENT LISTENERS INITIALIZATION ---
+    const initEventListeners = () => {
+        document.getElementById('clean-temp').addEventListener('click', async () => {
+            const msgEl = document.getElementById('booster-msg');
+            msgEl.textContent = 'Purging...';
+            const data = await apiFetch('/api/boost/clean_temp', { method: 'POST' });
+            msgEl.textContent = data.message;
+            setTimeout(() => msgEl.textContent = '', 4000);
+        });
+
+        document.getElementById('clear-cache').addEventListener('click', async () => {
+            const msgEl = document.getElementById('booster-msg');
+            msgEl.textContent = 'Flushing...';
+            const data = await apiFetch('/api/boost/clear_cache', { method: 'POST' });
+            msgEl.textContent = data.message;
+            setTimeout(() => msgEl.textContent = '', 4000);
+        });
+        
+        document.getElementById('check-alerts').addEventListener('click', async () => {
+            const msgEl = document.getElementById('alerts-msg');
+            msgEl.textContent = 'Scanning...';
+            const cpuTh = document.getElementById('cpu-th').value;
+            const memTh = document.getElementById('mem-th').value;
+            const { alerts } = await apiFetch(`/api/alerts/check?cpu=${cpuTh}&mem=${memTh}`);
+            if (alerts.length > 0) {
+                msgEl.innerHTML = alerts.map(a => `<div>Threat Detected: ${a.type} at ${a.value.toFixed(1)}%</div>`).join('');
+            } else {
+                msgEl.textContent = 'System Clear.';
+            }
+            setTimeout(() => msgEl.textContent = '', 5000);
+        });
+
+        document.getElementById('export-csv').addEventListener('click', async () => {
+            const data = await apiFetch('/api/history?metric=cpu&points=300'); // Assuming CPU history for export
+            let csvContent = "data:text/csv;charset=utf-8,timestamp,cpu_percent\n";
+            data.forEach(row => csvContent += `${new Date(row.ts * 1000).toISOString()},${row.value}\n`);
+            const link = document.getElementById('download-link');
+            link.href = encodeURI(csvContent);
+            link.download = "cpu_telemetry.csv";
+            link.click();
+        });
+
+        const themeSwitcher = document.getElementById('theme-switcher');
+        Object.keys(themes).forEach(themeName => {
+            const dot = document.createElement('button');
+            dot.className = 'theme-dot';
+            dot.style.backgroundColor = themes[themeName].primary;
+            dot.dataset.theme = themeName;
+            dot.title = themes[themeName].name;
+            dot.addEventListener('click', () => applyTheme(themeName));
+            themeSwitcher.appendChild(dot);
+        });
+    };
+
+    // --- APP INITIALIZATION ---
+    document.addEventListener('DOMContentLoaded', () => {
+        initEventListeners();
+
+        const initialThemeName = localStorage.getItem('monitor-theme') || 'cyberpunk';
+        const initialTheme = themes[initialThemeName];
+
+        const multiLineOptions = { scales: { y: { beginAtZero: true, grid: { color: 'var(--theme-grid)' }, ticks: { color: 'var(--theme-text)', font: { size: 8 }, callback: val => formatBytes(val, true) } }, x: { grid: { color: 'var(--theme-grid)' }, ticks: { display: false } } }, plugins: { legend: { display: true, labels: { color: 'var(--theme-primary)', font: { size: 10 } } } } };
+        charts.cpu = createChart(document.getElementById('cpu-chart').getContext('2d'), 'CPU %', initialTheme.primary);
+        charts.mem = createChart(document.getElementById('mem-chart').getContext('2d'), 'Memory %', initialTheme.secondary);
+        charts.disk = new Chart(document.getElementById('disk-io-chart').getContext('2d'), { type: 'line', data: { labels: [], datasets: [ { label: 'Read', data: [], borderColor: initialTheme.diskRead, borderWidth: 1.5, pointRadius: 0, tension: 0.3 }, { label: 'Write', data: [], borderColor: initialTheme.diskWrite, borderWidth: 1.5, pointRadius: 0, tension: 0.3 } ]}, options: multiLineOptions });
+        charts.net = new Chart(document.getElementById('net-chart').getContext('2d'), { type: 'line', data: { labels: [], datasets: [ { label: 'Upload', data: [], borderColor: initialTheme.netUp, borderWidth: 1.5, pointRadius: 0, tension: 0.3 }, { label: 'Download', data: [], borderColor: initialTheme.netDown, borderWidth: 1.5, pointRadius: 0, tension: 0.3 } ]}, options: multiLineOptions });
+        
+        applyTheme(initialThemeName);
+        
+        updateUI();
+        setInterval(updateUI, 2000);
+    });
+  </script>
+</body>
+</html>
